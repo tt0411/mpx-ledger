@@ -1,0 +1,197 @@
+<template>
+  <view class="page">
+    <view class="safe-top" style="height: {{ statusBarHeight }}px;"></view>
+    <view class="nav-wrap" style="height: {{ navBarHeight }}px;">
+      <view class="nav" style="padding-right: {{ capsuleReserve }}px;">
+        <view class="nav-left" bindtap="goBack"><van-icon name="arrow-left" size="20" color="#333" /></view>
+        <view class="nav-title">语音草稿确认</view>
+        <view class="nav-right"></view>
+      </view>
+      <view class="capsule-placeholder" style="width: {{ capsuleWidth }}px; height: {{ capsuleHeight }}px; top: {{ capsuleTopOffset }}px;"></view>
+    </view>
+
+    <view class="content">
+      <view class="panel">
+      <view class="label">识别文本</view>
+      <van-field
+        type="textarea"
+        autosize
+        value="{{ transcript }}"
+        placeholder="例如：今天中午买菜花了38块"
+        bind:change="onTranscriptChange"
+      />
+      <van-button size="small" type="primary" plain bindtap="reParse">重新解析</van-button>
+      </view>
+
+      <view class="panel">
+      <van-field label="类型" value="{{ draft.type === 'expense' ? '支出' : '收入' }}" disabled />
+      <van-field label="金额" type="digit" value="{{ draft.amount }}" bind:change="onAmountChange" />
+      <van-field label="分类" value="{{ draft.category }}" bind:change="onCategoryChange" />
+      <van-field label="备注" value="{{ draft.note }}" bind:change="onNoteChange" />
+      <van-field label="置信度" value="{{ Math.round((draft.confidence || 0) * 100) }}%" disabled />
+      </view>
+    </view>
+
+    <view class="footer">
+      <van-button block type="primary" round bindtap="confirmSave">确认入账</van-button>
+    </view>
+  </view>
+</template>
+
+<script>
+import mpx, { createPage } from '@mpxjs/core'
+import { parseVoice, fetchCurrentBook, createTransactionRecord } from '@/services'
+import { getSafeAreaMetrics } from '@/utils/safe-area'
+
+createPage({
+  data: {
+    statusBarHeight: 0,
+    navBarHeight: 44,
+    capsuleWidth: 88,
+    capsuleHeight: 32,
+    capsuleTopOffset: 6,
+    capsuleReserve: 104,
+    transcript: '',
+    currentBook: {},
+    draft: {
+      type: 'expense',
+      amount: '',
+      category: '其他',
+      note: '',
+      occurredAt: 0,
+      confidence: 0
+    }
+  },
+  onLoad(query) {
+    Object.assign(this, getSafeAreaMetrics(mpx))
+    this.transcript = (query && query.text) || '今天中午买菜花了38块'
+    this.initPage()
+  },
+  methods: {
+    async initPage() {
+      this.currentBook = await fetchCurrentBook()
+      await this.reParse()
+    },
+    async reParse() {
+      if (!this.transcript) {
+        mpx.showToast({ title: '请输入语音文本', icon: 'none' })
+        return
+      }
+      const result = await parseVoice(this.transcript)
+      this.draft = result
+    },
+    onTranscriptChange(e) {
+      this.transcript = e.detail
+    },
+    onAmountChange(e) {
+      this.draft.amount = e.detail
+    },
+    onCategoryChange(e) {
+      this.draft.category = e.detail
+    },
+    onNoteChange(e) {
+      this.draft.note = e.detail
+    },
+    async confirmSave() {
+      if (!this.draft.amount || Number(this.draft.amount) <= 0) {
+        mpx.showToast({ title: '金额不正确', icon: 'none' })
+        return
+      }
+      await createTransactionRecord({
+        bookId: this.currentBook.id,
+        type: this.draft.type,
+        amount: this.draft.amount,
+        category: this.draft.category,
+        note: this.draft.note,
+        occurredAt: this.draft.occurredAt || Date.now(),
+        source: 'voice_ai',
+        voiceTranscript: this.transcript
+      })
+      mpx.showToast({ title: '已入账', icon: 'success' })
+      setTimeout(() => {
+        mpx.switchTab({ url: '/pages/tabs/bill/index' })
+      }, 200)
+    },
+    goBack() {
+      mpx.navigateBack()
+    }
+  }
+})
+</script>
+
+<script name="json">
+module.exports = {
+  navigationStyle: 'custom'
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  min-height: 100vh;
+  background: #f5f6f8;
+  padding: 0 0 180rpx;
+}
+
+.safe-top {
+  background: #f5f6f8;
+}
+
+.nav-wrap {
+  position: relative;
+}
+
+.nav {
+  height: 100%;
+  padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+}
+
+.nav-left,
+.nav-right {
+  width: 60rpx;
+}
+
+.nav-title {
+  flex: 1;
+  text-align: center;
+  color: #333;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.capsule-placeholder {
+  position: absolute;
+  right: 12px;
+  border-radius: 999px;
+  border: 1px solid #d9d9d9;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.content {
+  padding: 24rpx;
+}
+
+.panel {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 24rpx;
+  margin-bottom: 18rpx;
+}
+
+.label {
+  color: #5f6b80;
+  font-size: 24rpx;
+  margin-bottom: 10rpx;
+}
+
+.footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  padding: 20rpx 24rpx calc(env(safe-area-inset-bottom) + 20rpx);
+  box-shadow: 0 -8rpx 20rpx rgba(16, 24, 40, 0.06);
+}
+</style>

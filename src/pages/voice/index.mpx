@@ -1,0 +1,164 @@
+<template>
+  <view class="page">
+    <view class="safe-top" style="height: {{ statusBarHeight }}px;"></view>
+    <view class="header-wrap" style="height: {{ navBarHeight }}px;">
+      <view class="header" style="padding-right: {{ capsuleReserve }}px;">
+        <view class="close" bindtap="goBack">✕</view>
+      </view>
+    </view>
+    <view class="mic-wrap">
+      <view class="mic-circle">🎤</view>
+    </view>
+    <view class="tip">正在听你说...</view>
+    <view class="text">{{ transcript }}</view>
+
+    <view class="btn-row">
+      <view class="btn replay" bindtap="retry">↻ 重说一次</view>
+      <view class="btn stop" bindtap="confirm">✓ 结束录音</view>
+    </view>
+  </view>
+</template>
+
+<script>
+import mpx, { createPage } from '@mpxjs/core'
+import { getSafeAreaMetrics } from '@/utils/safe-area'
+
+createPage({
+  data: {
+    statusBarHeight: 0,
+    navBarHeight: 44,
+    capsuleWidth: 88,
+    capsuleHeight: 32,
+    capsuleTopOffset: 6,
+    capsuleReserve: 104,
+    transcript: '今天中午买菜花了38块'
+  },
+  onLoad() {
+    Object.assign(this, getSafeAreaMetrics(mpx))
+  },
+  methods: {
+    retry() {
+      this.transcript = '今天晚餐聚餐花了128块'
+    },
+    confirm() {
+      mpx.navigateTo({
+        url: `/pages/voice-confirm/index?text=${encodeURIComponent(this.transcript)}`
+      })
+    },
+    goBack() {
+      mpx.navigateBack()
+    }
+  }
+})
+</script>
+
+<script name="json">
+module.exports = {
+  navigationStyle: 'custom',
+  disableScroll: true
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #ffbe7a 0%, #ff8a1a 56%, #e06f00 100%);
+  padding: 0 24rpx;
+}
+
+.safe-top {
+  margin: 0 -24rpx;
+  background: linear-gradient(180deg, #ffbe7a 0%, #ff8a1a 56%, #e06f00 100%);
+}
+
+.header-wrap {
+  margin: 0 -24rpx;
+  position: relative;
+}
+
+.header {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 24rpx;
+}
+
+.close {
+  color: #bfcfc6;
+  font-size: 56rpx;
+}
+
+.capsule-placeholder {
+  position: absolute;
+  right: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.mic-wrap {
+  margin-top: 80rpx;
+  display: flex;
+  justify-content: center;
+}
+
+.mic-circle {
+  width: 190rpx;
+  height: 190rpx;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 70rpx;
+  box-shadow: 0 26rpx 48rpx rgba(0, 0, 0, 0.2);
+}
+
+.tip {
+  margin-top: 72rpx;
+  text-align: center;
+  color: #fff1e4;
+  font-size: 52rpx;
+  font-weight: 600;
+}
+
+.text {
+  margin-top: 16rpx;
+  text-align: center;
+  color: #ffffff;
+  font-size: 58rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.btn-row {
+  position: fixed;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: calc(env(safe-area-inset-bottom) + 30rpx);
+  display: flex;
+  gap: 20rpx;
+}
+
+.btn {
+  flex: 1;
+  height: 94rpx;
+  border-radius: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.btn.replay {
+  color: #dce8e1;
+  border: 1rpx solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn.stop {
+  color: #fff;
+  background: #ff8a1a;
+}
+</style>

@@ -1,0 +1,358 @@
+<template>
+  <view class="page">
+    <view class="hero">
+      <view class="safe-top" style="height: {{ statusBarHeight }}px;"></view>
+      <view class="hero-nav-space" style="height: {{ navBarHeight }}px;">
+      </view>
+      <view class="top-row">
+        <view class="user-left">
+          <view class="avatar">
+            <view class="avatar-inner">
+              <van-icon name="friends-o" size="24" color="#ffffff" />
+            </view>
+          </view>
+          <view>
+            <view class="name">一只鱼</view>
+          </view>
+        </view>
+        <van-icon name="setting-o" size="20" color="#fff2e6" />
+      </view>
+
+      <view class="stats-row">
+        <view class="metric">
+          <view class="num">12</view>
+          <view class="txt">本月记账</view>
+        </view>
+        <view class="line"></view>
+        <view class="metric">
+          <view class="num">3</view>
+          <view class="txt">参与账本</view>
+        </view>
+        <view class="line"></view>
+        <view class="metric">
+          <view class="num">156</view>
+          <view class="txt">累计天数</view>
+        </view>
+      </view>
+    </view>
+
+    <scroll-view class="content-scroll" scroll-y enhanced show-scrollbar="{{ false }}">
+      <view class="card account-card">
+        <view class="card-head pt-[20rpx]">
+          <view class="title">我的账本</view>
+          <view class="create" bindtap="goBookManage">
+            <van-icon name="plus" size="14" color="#ff8a1a" />
+            <text class="create-text">创建新账本</text>
+          </view>
+        </view>
+        <view class="book-row" wx:for="{{ bookList }}" wx:key="id">
+          <view class="book-icon-wrap">
+            <van-icon name="home-o" size="20" color="#ff8a1a" />
+          </view>
+          <view class="book-main">
+            <view class="book-name">{{ item.name }}</view>
+            <view class="book-desc">{{ item.role === 'admin' ? '创建者' : '成员' }} · {{ item.memberCount }} 位成员</view>
+          </view>
+          <van-icon name="arrow" size="16" color="#b8bfc2" />
+        </view>
+      </view>
+
+      <view class="card simple" bindtap="goBookManage">
+        <view class="left-wrap">
+          <view class="left-icon"><van-icon name="friends-o" size="18" color="#5f6e70" /></view>
+          <view class="left">邀请家庭成员</view>
+        </view>
+        <van-icon name="arrow" size="16" color="#b8bfc2" />
+      </view>
+      <view class="card simple" bindtap="goVoiceDemo">
+        <view class="left-wrap">
+          <view class="left-icon"><van-icon name="description" size="18" color="#5f6e70" /></view>
+          <view class="left">记账指南</view>
+        </view>
+        <van-icon name="arrow" size="16" color="#b8bfc2" />
+      </view>
+      <view class="card simple" bindtap="logout">
+        <view class="left-wrap">
+          <view class="left-icon"><van-icon name="replay" size="18" color="#5f6e70" /></view>
+          <view class="left">退出登录</view>
+        </view>
+        <van-icon name="arrow" size="16" color="#b8bfc2" />
+      </view>
+    </scroll-view>
+  </view>
+</template>
+
+<script>
+import mpx, { createPage } from '@mpxjs/core'
+import { fetchBookList } from '@/services'
+import { getSafeAreaMetrics } from '@/utils/safe-area'
+
+createPage({
+  data: {
+    statusBarHeight: 0,
+    navBarHeight: 44,
+    capsuleWidth: 88,
+    capsuleHeight: 32,
+    capsuleTopOffset: 6,
+    bookList: []
+  },
+  onLoad() {
+    Object.assign(this, getSafeAreaMetrics(mpx))
+  },
+  onShow() {
+    this.syncTabBar()
+    this.loadBooks()
+  },
+  methods: {
+    syncTabBar() {
+      if (typeof this.getTabBar !== 'function') return
+      const tabBar = this.getTabBar()
+      if (!tabBar || typeof tabBar.setData !== 'function') return
+      tabBar.setData({ currentPath: '/pages/tabs/mine/index' })
+    },
+    async loadBooks() {
+      this.bookList = await fetchBookList()
+    },
+    goBookManage() {
+      mpx.navigateTo({ url: '/pages/book-manage/index' })
+    },
+    goVoiceDemo() {
+      mpx.navigateTo({ url: '/pages/voice/index' })
+    },
+    logout() {
+      mpx.showToast({ title: '示例页面未接登录', icon: 'none' })
+    }
+  }
+})
+</script>
+
+<script name="json">
+module.exports = {
+  navigationStyle: 'custom'
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  height: 100vh;
+  background: #f3f3f3;
+  padding-bottom: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero {
+  background: linear-gradient(140deg, #ffb46a 0%, #ff8a1a 68%, #e06f00 100%);
+  border-bottom-left-radius: 56rpx;
+  border-bottom-right-radius: 56rpx;
+  padding: 0 28rpx 38rpx;
+}
+
+.content-scroll {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 140rpx;
+}
+
+.safe-top {
+  margin: 0 -28rpx;
+  background: linear-gradient(140deg, #ffb46a 0%, #ff8a1a 68%, #e06f00 100%);
+}
+
+.hero-nav-space {
+  margin: 0 -28rpx;
+  position: relative;
+}
+
+.capsule-placeholder {
+  position: absolute;
+  right: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8rpx;
+}
+
+.user-left {
+  display: flex;
+  align-items: center;
+}
+
+.avatar {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 18rpx;
+}
+
+.avatar-inner {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+}
+
+.name {
+  color: #fff;
+  font-size: 42rpx;
+  font-weight: 700;
+}
+
+.verify {
+  color: #fff2e6;
+  font-size: 24rpx;
+  margin-top: 8rpx;
+}
+
+.stats-row {
+  margin-top: 26rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.metric {
+  flex: 1;
+  text-align: center;
+}
+
+.num {
+  color: #fff;
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.txt {
+  color: #fff2e6;
+  font-size: 22rpx;
+  margin-top: 4rpx;
+}
+
+.line {
+  width: 1rpx;
+  height: 52rpx;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.card {
+  margin: 22rpx 24rpx 0;
+  background: #fff;
+  border-radius: 28rpx;
+  padding: 20rpx;
+  box-shadow: 0 4rpx 10rpx rgba(0, 0, 0, 0.025);
+}
+
+.account-card {
+  margin-top: -24rpx;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6rpx 6rpx 14rpx;
+}
+
+.title {
+  color: #5f5f5f;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.create {
+  color: #ff8a1a;
+  font-size: 28rpx;
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.create-text {
+  color: #ff8a1a;
+}
+
+.book-row {
+  background: #f5f6f5;
+  border-radius: 20rpx;
+  padding: 18rpx;
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+}
+
+.book-row:last-child {
+  margin-bottom: 0;
+}
+
+.book-icon-wrap {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 14rpx;
+  background: #fff4ea;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 16rpx;
+}
+
+.book-main {
+  flex: 1;
+}
+
+.book-name {
+  color: #1f1f1f;
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.book-desc {
+  margin-top: 6rpx;
+  color: #8c8c8c;
+  font-size: 22rpx;
+}
+
+.card.simple {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 22rpx;
+}
+
+.left-wrap {
+  display: flex;
+  align-items: center;
+}
+
+.left-icon {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 12rpx;
+  background: #fff4ea;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
+}
+
+.left {
+  color: #2b2b2b;
+  font-size: 38rpx;
+  font-weight: 600;
+}
+</style>

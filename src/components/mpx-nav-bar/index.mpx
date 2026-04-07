@@ -1,0 +1,72 @@
+<template>
+  <view class="mpx-nav-bar-wrapper">
+    <van-nav-bar title="{{ title }}" left-text="{{ leftText }}"
+      right-text="{{ rightText }}" left-arrow="{{ leftArrow }}" fixed="{{ fixed }}" placeholder="{{ placeholder }}"
+      border="{{ border }}" z-index="{{ zIndex }}" custom-class="{{ customClass }}" title-class="{{ titleClass }}"
+      bind:click-left="onClickLeft" bind:click-right="onClickRight">
+      <slot slot="title" name="title" />
+      <slot slot="left" name="left" />
+      <slot slot="right" name="right" />
+    </van-nav-bar>
+  </view>
+</template>
+
+<script>
+import mpx, { createComponent } from '@mpxjs/core'
+
+createComponent({
+  options: {
+    addGlobalClass: true,
+    styleIsolation: 'shared',
+    multipleSlots: true
+  },
+  properties: {
+    title: String,
+    leftText: String,
+    rightText: String,
+    leftArrow: Boolean,
+    fixed: {
+      type: Boolean,
+      value: true
+    },
+    placeholder: {
+      type: Boolean,
+      value: true
+    },
+    border: {
+      type: Boolean,
+      value: false
+    },
+    zIndex: {
+      type: Number,
+      value: 1000
+    },
+    customClass: String,
+    titleClass: String,
+    backgroundColor: {
+      type: String,
+      value: '#ffffff'
+    }
+  },
+  methods: {
+    onClickLeft() {
+      if (this.leftArrow) {
+        mpx.navigateBack()
+      }
+      this.triggerEvent('click-left')
+    },
+    onClickRight() {
+      this.triggerEvent('click-right')
+    }
+  }
+})
+</script>
+
+<script name="json">
+module.exports = {
+  component: true,
+  usingComponents: {
+    "van-nav-bar": "@vant/weapp/nav-bar/index"
+  }
+}
+</script>

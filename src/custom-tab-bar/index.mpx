@@ -1,0 +1,86 @@
+<template>
+  <view class="tabbar-wrap">
+    <view class="tabbar">
+      <view class="tab-item" wx:for="{{ tabs }}" wx:key="path" bindtap="switchTab(item.path)">
+        <van-icon name="{{ item.icon }}" size="22" color="{{ currentPath === item.path ? '#ff8a1a' : '#bcbcbc' }}" />
+        <view class="tab-text {{ currentPath === item.path ? 'active' : '' }}">{{ item.text }}</view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script>
+import mpx, { createComponent } from '@mpxjs/core'
+
+createComponent({
+  data: {
+    tabs: [
+      { path: '/pages/tabs/bill/index', text: '账单', icon: 'home-o' },
+      { path: '/pages/tabs/stats/index', text: '统计', icon: 'bar-chart-o' },
+      { path: '/pages/tabs/mine/index', text: '我的', icon: 'manager-o' }
+    ],
+    currentPath: '/pages/tabs/bill/index'
+  },
+  attached() {
+    this.syncCurrentPath()
+  },
+  pageLifetimes: {
+    show() {
+      this.syncCurrentPath()
+    }
+  },
+  methods: {
+    syncCurrentPath() {
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+      if (!pages || !pages.length) return
+      const route = pages[pages.length - 1].route || ''
+      const normalized = route.startsWith('/') ? route : `/${route}`
+      this.currentPath = normalized.split('?')[0]
+    },
+    switchTab(path) {
+      if (path === this.currentPath) return
+      this.currentPath = path
+      mpx.switchTab({ url: path })
+    }
+  }
+})
+</script>
+
+<style lang="scss" scoped>
+.tabbar-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  background: #fff;
+  box-shadow: 0 -6rpx 20rpx rgba(0, 0, 0, 0.04);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar {
+  height: 98rpx;
+  display: flex;
+  align-items: center;
+}
+
+.tab-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.tab-text {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: #bcbcbc;
+}
+
+.tab-text.active {
+  color: #ff8a1a;
+  font-weight: 600;
+}
+</style>

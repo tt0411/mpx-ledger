@@ -1,0 +1,426 @@
+<template>
+  <view class="page">
+    <view class="safe-top" style="height: {{ statusBarHeight }}px;"></view>
+    <view class="header-wrap" style="height: {{ navBarHeight }}px;">
+      <view class="header" style="padding-right: {{ capsuleReserve }}px;">
+        <view class="book-switch" bindtap="openBookPopup">
+          <text>{{ currentBook.name || '家庭日常' }}</text>
+          <van-icon name="arrow-down" size="12" color="#ff8a1a" />
+        </view>
+        <view class="avatar-wrap">
+          <van-icon name="manager-o" size="18" color="#ff8a1a" />
+        </view>
+      </view>
+    </view>
+
+    <scroll-view class="content-scroll" scroll-y enhanced show-scrollbar="{{ false }}">
+      <view class="summary-wrap">
+        <view class="summary-card expense">
+          <view class="label">↘ 本月支出</view>
+          <view class="money">¥ {{ formatAmount(summary.expenseTotal) }}</view>
+        </view>
+        <view class="summary-card income">
+          <view class="label">↗ 本月收入</view>
+          <view class="money">¥ {{ formatAmount(summary.incomeTotal) }}</view>
+        </view>
+      </view>
+
+      <view class="list-title">最近账单</view>
+      <view class="record-list">
+        <block wx:if="{{ records.length }}">
+          <view class="record-card" wx:for="{{ records }}" wx:key="id">
+            <view class="record-left-icon">
+              <van-icon name="balance-o" size="24" color="#ff8a1a" />
+            </view>
+            <view class="record-main">
+              <view class="name">{{ item.category }}</view>
+              <view class="desc">{{ item.memberName }} · {{ item.note || '无备注' }}</view>
+            </view>
+            <view class="record-right">
+              <view class="type-pill {{ item.type === 'expense' ? 'expense' : 'income' }}">
+                {{ item.type === 'expense' ? '支出' : '收入' }}
+              </view>
+              <view class="record-amount {{ item.type === 'expense' ? 'expense' : 'income' }}">
+                {{ item.type === 'expense' ? '-' : '+' }}¥{{ formatAmount(item.amount) }}
+              </view>
+              <view class="time">今天 {{ formatTime(item.occurredAt) }}</view>
+            </view>
+          </view>
+        </block>
+        <block wx:else>
+          <van-empty description="暂无账单" />
+        </block>
+      </view>
+    </scroll-view>
+
+    <view class="bottom-actions">
+      <view class="action-btn voice" bindtap="goVoice">🎤 语音记账</view>
+      <view class="action-btn entry" bindtap="goEntry">＋ 记一笔</view>
+    </view>
+
+    <van-popup show="{{ showBookPopup }}" position="bottom" round bind:close="closeBookPopup">
+      <view class="popup-head">切换账本</view>
+      <view class="book-item" wx:for="{{ bookList }}" wx:key="id" bindtap="switchBook(item.id)">
+        <view class="book-item-left">
+          <view class="book-item-name">{{ item.name }}</view>
+          <view class="book-item-desc">{{ item.memberCount }} 人参与 · {{ item.role === 'admin' ? '管理员' : '成员' }}</view>
+        </view>
+        <view class="book-item-right">{{ currentBook.id === item.id ? '当前' : '' }}</view>
+      </view>
+      <view class="popup-foot" bindtap="closeBookPopup">关闭</view>
+    </van-popup>
+  </view>
+</template>
+
+<script>
+import mpx, { createPage } from '@mpxjs/core'
+import {
+  fetchBookList,
+  fetchCurrentBook,
+  switchBook,
+  fetchRecentTransactions,
+  fetchBookSummary
+} from '@/services'
+import { getSafeAreaMetrics } from '@/utils/safe-area'
+
+createPage({
+  data: {
+    statusBarHeight: 0,
+    navBarHeight: 44,
+    capsuleWidth: 88,
+    capsuleHeight: 32,
+    capsuleTopOffset: 6,
+    capsuleReserve: 104,
+    currentBook: {},
+    bookList: [],
+    records: [],
+    summary: {
+      expenseTotal: 0,
+      incomeTotal: 0
+    },
+    showBookPopup: false
+  },
+  onLoad() {
+    Object.assign(this, getSafeAreaMetrics(mpx))
+  },
+  onShow() {
+    this.syncTabBar()
+    this.loadData()
+  },
+  methods: {
+    syncTabBar() {
+      if (typeof this.getTabBar !== 'function') return
+      const tabBar = this.getTabBar()
+      if (!tabBar || typeof tabBar.setData !== 'function') return
+      tabBar.setData({ currentPath: '/pages/tabs/bill/index' })
+    },
+    async loadData() {
+      const [bookList, currentBook] = await Promise.all([fetchBookList(), fetchCurrentBook()])
+      this.bookList = bookList
+      this.currentBook = currentBook || {}
+      if (!this.currentBook.id) return
+
+      const [records, summary] = await Promise.all([
+        fetchRecentTransactions(this.currentBook.id),
+        fetchBookSummary(this.currentBook.id)
+      ])
+      this.records = records
+      this.summary = summary
+    },
+    openBookPopup() {
+      this.showBookPopup = true
+    },
+    closeBookPopup() {
+      this.showBookPopup = false
+    },
+    async switchBook(bookId) {
+      await switchBook(bookId)
+      this.closeBookPopup()
+      this.loadData()
+    },
+    goVoice() {
+      mpx.navigateTo({ url: '/pages/voice/index' })
+    },
+    goEntry() {
+      mpx.navigateTo({ url: '/pages/entry/index' })
+    },
+    formatAmount(num) {
+      return Number(num || 0).toFixed(2)
+    },
+    formatTime(timestamp) {
+      const date = new Date(timestamp)
+      const h = `${date.getHours()}`.padStart(2, '0')
+      const m = `${date.getMinutes()}`.padStart(2, '0')
+      return `${h}:${m}`
+    }
+  }
+})
+</script>
+
+<script name="json">
+module.exports = {
+  navigationStyle: 'custom'
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  height: 100vh;
+  background: #f2f2f2;
+  padding: 0 24rpx;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.safe-top {
+  margin: 0 -24rpx;
+  background: linear-gradient(180deg, #fff3e2 0%, #ffe2c4 100%);
+}
+
+.header-wrap {
+  margin: 0 -24rpx;
+  position: relative;
+  background: linear-gradient(180deg, #fff3e2 0%, #ffe2c4 100%);
+}
+
+.header {
+  height: 100%;
+  padding: 0 24rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.capsule-placeholder {
+  position: absolute;
+  right: 12px;
+  border-radius: 999px;
+  border: 1px solid #d9d9d9;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.book-switch {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #2f2f2f;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.content-scroll {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 230rpx;
+}
+
+.avatar-wrap {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: #fff4ea;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summary-wrap {
+  background: #fff;
+  border-radius: 40rpx;
+  padding: 20rpx;
+  display: flex;
+  gap: 20rpx;
+  box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, 0.04);
+}
+
+.summary-card {
+  flex: 1;
+  border-radius: 28rpx;
+  padding: 22rpx;
+  border: 1rpx solid #e4e4e4;
+}
+
+.summary-card.income {
+  border-color: #ffd9b8;
+}
+
+.label {
+  color: #7f857f;
+  font-size: 28rpx;
+}
+
+.money {
+  margin-top: 12rpx;
+  color: #ff8a1a;
+  font-size: 48rpx;
+  font-weight: 700;
+}
+
+.summary-card.income .money {
+  color: #f68a43;
+}
+
+.list-title {
+  margin: 34rpx 0 16rpx;
+  color: #6f6f6f;
+  font-weight: 600;
+  font-size: 30rpx;
+}
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.record-card {
+  background: #fff;
+  border-radius: 26rpx;
+  padding: 22rpx;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 6rpx 12rpx rgba(0, 0, 0, 0.035);
+}
+
+.record-left-icon {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 18rpx;
+  background: #fff4ea;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+}
+
+.record-main {
+  flex: 1;
+}
+
+.name {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #2f2f2f;
+}
+
+.desc {
+  margin-top: 6rpx;
+  color: #9a9a9a;
+  font-size: 24rpx;
+}
+
+.record-right {
+  min-width: 172rpx;
+  text-align: right;
+}
+
+.type-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84rpx;
+  height: 36rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.type-pill.expense {
+  background: #ffe9e9;
+  color: #d65b5b;
+}
+
+.type-pill.income {
+  background: #fff1e2;
+  color: #c66200;
+}
+
+.record-amount {
+  margin-top: 8rpx;
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.record-amount.expense {
+  color: #d65b5b;
+}
+
+.record-amount.income {
+  color: #e06f00;
+}
+
+.time {
+  margin-top: 6rpx;
+  color: #9a9a9a;
+  font-size: 24rpx;
+}
+
+.bottom-actions {
+  position: fixed;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: calc(env(safe-area-inset-bottom) + 114rpx);
+  display: flex;
+  gap: 20rpx;
+}
+
+.action-btn {
+  height: 86rpx;
+  border-radius: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.action-btn.voice {
+  flex: 1;
+  color: #ff8a1a;
+  background: #ffffff;
+  border: 1rpx solid #d8dfda;
+}
+
+.action-btn.entry {
+  flex: 1.2;
+  color: #fff;
+  background: #ff8a1a;
+}
+
+.popup-head {
+  text-align: center;
+  padding: 28rpx 24rpx 20rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.book-item {
+  padding: 24rpx;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1rpx solid #f1f1f1;
+}
+
+.book-item-name {
+  font-size: 30rpx;
+  color: #222;
+}
+
+.book-item-desc {
+  margin-top: 8rpx;
+  color: #929292;
+  font-size: 24rpx;
+}
+
+.book-item-right {
+  color: #ff8a1a;
+  font-weight: 600;
+}
+
+.popup-foot {
+  text-align: center;
+  padding: 24rpx 0 34rpx;
+  color: #6f6f6f;
+}
+</style>

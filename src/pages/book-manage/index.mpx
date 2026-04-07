@@ -1,0 +1,179 @@
+<template>
+  <view class="page">
+    <view class="safe-top" style="height: {{ statusBarHeight }}px;"></view>
+    <view class="nav-wrap" style="height: {{ navBarHeight }}px;">
+      <view class="nav" style="padding-right: {{ capsuleReserve }}px;">
+        <view class="nav-left" bindtap="goBack"><van-icon name="arrow-left" size="20" color="#333" /></view>
+        <view class="nav-title">账本管理</view>
+        <view class="nav-right"></view>
+      </view>
+      <view class="capsule-placeholder" style="width: {{ capsuleWidth }}px; height: {{ capsuleHeight }}px; top: {{ capsuleTopOffset }}px;"></view>
+    </view>
+
+    <view class="content">
+      <view class="panel">
+      <view class="title">我的账本</view>
+      <van-cell
+        wx:for="{{ bookList }}"
+        wx:key="id"
+        title="{{ item.name }}"
+        label="创建者 {{ item.creatorName }} · {{ item.memberCount }} 人"
+      >
+        <van-tag wx:if="{{ currentBook.id === item.id }}" slot="right-icon" type="primary">当前</van-tag>
+      </van-cell>
+      <view class="action-wrap">
+        <van-button block type="primary" plain bindtap="addBook">新建账本</van-button>
+      </view>
+      </view>
+
+      <view class="panel">
+      <view class="title">成员列表（当前账本）</view>
+      <van-cell
+        wx:for="{{ memberList }}"
+        wx:key="id"
+        title="{{ item.name }}"
+        value="{{ item.role === 'admin' ? '管理员' : '成员' }}"
+      />
+      </view>
+    </view>
+  </view>
+</template>
+
+<script>
+import mpx, { createPage } from '@mpxjs/core'
+import {
+  fetchBookList,
+  fetchCurrentBook,
+  fetchBookMembers,
+  createNewBook
+} from '@/services'
+import { getSafeAreaMetrics } from '@/utils/safe-area'
+
+createPage({
+  data: {
+    statusBarHeight: 0,
+    navBarHeight: 44,
+    capsuleWidth: 88,
+    capsuleHeight: 32,
+    capsuleTopOffset: 6,
+    capsuleReserve: 104,
+    bookList: [],
+    currentBook: {},
+    memberList: []
+  },
+  onLoad() {
+    Object.assign(this, getSafeAreaMetrics(mpx))
+  },
+  onShow() {
+    this.loadData()
+  },
+  methods: {
+    async loadData() {
+      const [bookList, currentBook] = await Promise.all([
+        fetchBookList(),
+        fetchCurrentBook()
+      ])
+      this.bookList = bookList
+      this.currentBook = currentBook || {}
+      if (this.currentBook.id) {
+        this.memberList = await fetchBookMembers(this.currentBook.id)
+      } else {
+        this.memberList = []
+      }
+    },
+    addBook() {
+      mpx.showModal({
+        title: '新建账本',
+        editable: true,
+        placeholderText: '例如：宝宝花销',
+        success: async (res) => {
+          if (!res.confirm) return
+          const value = (res.content || '').trim()
+          if (!value) {
+            mpx.showToast({ title: '请输入账本名称', icon: 'none' })
+            return
+          }
+          await createNewBook(value)
+          mpx.showToast({ title: '创建成功', icon: 'success' })
+          this.loadData()
+        }
+      })
+    },
+    goBack() {
+      mpx.navigateBack()
+    }
+  }
+})
+</script>
+
+<script name="json">
+module.exports = {
+  navigationStyle: 'custom'
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  min-height: 100vh;
+  background: #f5f6f8;
+  padding: 0;
+}
+
+.safe-top {
+  background: #f5f6f8;
+}
+
+.nav-wrap {
+  position: relative;
+}
+
+.nav {
+  height: 100%;
+  padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+}
+
+.nav-left,
+.nav-right {
+  width: 60rpx;
+}
+
+.nav-title {
+  flex: 1;
+  text-align: center;
+  color: #333;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.capsule-placeholder {
+  position: absolute;
+  right: 12px;
+  border-radius: 999px;
+  border: 1px solid #d9d9d9;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.content {
+  padding: 0 24rpx 24rpx;
+}
+
+.panel {
+  background: #fff;
+  border-radius: 20rpx;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+}
+
+.title {
+  padding: 22rpx 24rpx 10rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2f53;
+}
+
+.action-wrap {
+  padding: 18rpx 24rpx 24rpx;
+}
+</style>

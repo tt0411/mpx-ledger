@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "mpx-development-guides": {
+      "source": "didi/mpx",
+      "sourceType": "github",
+      "computedHash": "0594fbab3bbd4f135a94afda51f0004e1c43e417276259f299e17d061a396a8d"
+    }
+  }
+}

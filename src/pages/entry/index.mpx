@@ -1,0 +1,415 @@
+<template>
+  <view class="page">
+    <view class="safe-top" style="height: {{ statusBarHeight }}px;"></view>
+    <view class="header-wrap" style="height: {{ navBarHeight }}px;">
+      <view class="header" style="padding-right: {{ capsuleReserve }}px;">
+        <view class="close" bindtap="goBack">✕</view>
+        <view class="type-switch">
+          <view class="type-item {{ form.type === 'expense' ? 'active' : '' }}" bindtap="setType('expense')">支出</view>
+          <view class="type-item {{ form.type === 'income' ? 'active' : '' }}" bindtap="setType('income')">收入</view>
+        </view>
+        <view class="placeholder"></view>
+      </view>
+    </view>
+
+    <view class="amount-wrap">
+      <view class="amount">¥{{ form.amount || '0' }}</view>
+    </view>
+
+    <view class="middle-area">
+      <scroll-view class="category-scroll-y" scroll-y enhanced show-scrollbar="{{ false }}">
+        <view class="section">
+          <view class="section-title">选择分类</view>
+          <view class="category-grid">
+            <view wx:for="{{ categories }}" wx:key="name"
+              class="category {{ form.category === item.name ? 'active' : '' }}" bindtap="pickCategory(item.name)">
+              <view class="emoji">{{ item.icon }}</view>
+              <view class="text">{{ item.name }}</view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="keyboard-panel">
+      <view class="form-section">
+        <view class="date-row">
+          <van-icon name="calendar-o" size="16" color="#9a9a9a" />
+          <text class="date-text">{{ dateDisplay }}</text>
+        </view>
+        <input class="note-input" placeholder="添加备注（可选）" value="{{ form.note }}" bindinput="onNoteInput" />
+      </view>
+      <view class="keys">
+        <view class="key" wx:for="{{ keyList }}" wx:key="index" bindtap="tapKey(item)">{{ item }}</view>
+      </view>
+      <view class="confirm {{ canSubmit ? 'enabled' : 'disabled' }}" bindtap="submit">确认记账</view>
+    </view>
+  </view>
+</template>
+
+<script>
+import mpx, { createPage } from '@mpxjs/core'
+import {
+  fetchCurrentBook,
+  createTransactionRecord
+} from '@/services'
+import { getSafeAreaMetrics } from '@/utils/safe-area'
+
+const CATEGORY_MAP = {
+  expense: [
+    { name: '买菜', icon: '🥬' },
+    { name: '餐饮', icon: '🍜' },
+    { name: '日用', icon: '🧴' },
+    { name: '交通', icon: '🚇' },
+    { name: '孩子', icon: '👶' },
+    { name: '医疗', icon: '💊' },
+    { name: '娱乐', icon: '🎮' },
+    { name: '其他', icon: '📝' }
+  ],
+  income: [
+    { name: '工资', icon: '💰' },
+    { name: '奖金', icon: '🎁' },
+    { name: '转账', icon: '💳' },
+    { name: '红包', icon: '🧧' },
+    { name: '报销', icon: '🧾' },
+    { name: '理财', icon: '📈' },
+    { name: '兼职', icon: '💼' },
+    { name: '其他', icon: '📝' }
+  ]
+}
+
+createPage({
+  data: {
+    statusBarHeight: 0,
+    navBarHeight: 44,
+    capsuleWidth: 88,
+    capsuleHeight: 32,
+    capsuleTopOffset: 6,
+    capsuleReserve: 104,
+    currentBook: {},
+    keyList: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'],
+    categories: CATEGORY_MAP.expense,
+    dateDisplay: '',
+    form: {
+      type: 'expense',
+      amount: '',
+      category: '买菜',
+      note: '',
+      occurredAt: 0
+    }
+  },
+  computed: {
+    canSubmit() {
+      return Number(this.form.amount) > 0
+    }
+  },
+  onLoad() {
+    Object.assign(this, getSafeAreaMetrics(mpx))
+    this.initDate()
+    this.initPage()
+  },
+  methods: {
+    initDate() {
+      const now = new Date()
+      this.dateDisplay = `${now.getMonth() + 1}月${now.getDate()}日`
+      this.form.occurredAt = now.getTime()
+    },
+    async initPage() {
+      this.currentBook = await fetchCurrentBook()
+    },
+    setType(type) {
+      if (this.form.type === type) return
+      this.form.type = type
+      this.categories = CATEGORY_MAP[type]
+      this.form.category = this.categories[0].name
+    },
+    pickCategory(name) {
+      this.form.category = name
+    },
+    onNoteInput(e) {
+      this.form.note = e.detail.value
+    },
+    tapKey(key) {
+      let amount = this.form.amount || ''
+      if (key === '⌫') {
+        this.form.amount = amount.slice(0, -1)
+        return
+      }
+      if (key === '.') {
+        if (!amount) amount = '0'
+        if (amount.includes('.')) return
+        this.form.amount = `${amount}.`
+        return
+      }
+      const next = `${amount}${key}`
+      const [, decimal = ''] = next.split('.')
+      if (decimal.length > 2) return
+      this.form.amount = next
+    },
+    async submit() {
+      if (!this.canSubmit) return
+      const amount = Number(this.form.amount)
+
+      await createTransactionRecord({
+        bookId: this.currentBook.id,
+        type: this.form.type,
+        amount,
+        category: this.form.category,
+        note: this.form.note || '',
+        occurredAt: this.form.occurredAt || Date.now(),
+        source: 'manual'
+      })
+
+      mpx.showToast({ title: '保存成功', icon: 'success' })
+      setTimeout(() => {
+        mpx.switchTab({ url: '/pages/tabs/bill/index' })
+      }, 200)
+    },
+    goBack() {
+      mpx.navigateBack()
+    },
+  }
+})
+</script>
+
+<script name="json">
+module.exports = {
+  navigationStyle: 'custom',
+  disableScroll: true
+}
+</script>
+
+<style lang="scss" scoped>
+.page {
+  height: 100vh;
+  background:
+    radial-gradient(120% 60% at 50% -10%, #fff6ea 0%, #ffffff 48%),
+    linear-gradient(180deg, #ffffff 0%, #faf7f3 100%);
+  padding: 0 24rpx;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.safe-top {
+  margin: 0 -24rpx;
+  background: linear-gradient(180deg, #fff3e2 0%, #ffe8d2 100%);
+}
+
+.header-wrap {
+  margin: 0 -24rpx;
+  position: relative;
+  background: linear-gradient(180deg, #fff3e2 0%, #ffe8d2 100%);
+}
+
+.header {
+  height: 100%;
+  padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.capsule-placeholder {
+  position: absolute;
+  right: 12px;
+  border-radius: 999px;
+  border: 1px solid #d9d9d9;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.close,
+.placeholder {
+  width: 60rpx;
+  text-align: center;
+  color: #7b7f7c;
+  font-size: 44rpx;
+}
+
+.type-switch {
+  background: #f0f2f1;
+  border-radius: 22rpx;
+  display: flex;
+  border: 1rpx solid #e3e8e5;
+}
+
+.type-item {
+  width: 160rpx;
+  height: 60rpx;
+  border-radius: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  font-weight: 600;
+}
+
+.type-item.active {
+  background: #ff8a1a;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.amount-wrap {
+  border-top: 1rpx solid #eef1ef;
+  border-bottom: 1rpx solid #edf0ee;
+  margin: 12rpx -24rpx 0;
+  padding: 34rpx 24rpx 38rpx;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.amount {
+  text-align: center;
+  color: #2d3130;
+  font-size: 92rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+}
+
+.middle-area {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 560rpx;
+}
+
+.category-scroll-y {
+  height: 100%;
+}
+
+.section {
+  margin-top: 18rpx;
+}
+
+.section-title {
+  color: #636966;
+  font-size: 28rpx;
+  margin-bottom: 14rpx;
+  font-weight: 600;
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14rpx 12rpx;
+}
+
+.category {
+  border-radius: 22rpx;
+  padding: 18rpx 0 16rpx;
+  background: #f2f4f3;
+  text-align: center;
+  border: 2rpx solid #f2f4f3;
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.75);
+}
+
+.category.active {
+  background: #fff4ea;
+  border-color: #ff8a1a;
+  box-shadow: 0 8rpx 16rpx rgba(255, 138, 26, 0.15);
+}
+
+.emoji {
+  font-size: 34rpx;
+}
+
+.text {
+  margin-top: 8rpx;
+  color: #4b514e;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.category.active .text {
+  color: #d76500;
+}
+
+.form-section {
+  margin-bottom: 16rpx;
+  padding: 16rpx 18rpx 4rpx;
+  border-top: none;
+  border-radius: 20rpx;
+  background: #fffaf5;
+  border: 1rpx solid #ecefed;
+}
+
+.date-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  color: #646a67;
+  font-size: 30rpx;
+  margin-bottom: 14rpx;
+}
+
+.date-text {
+  color: #666;
+}
+
+.note-input {
+  width: 100%;
+  height: 74rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+  padding: 0 22rpx;
+  box-sizing: border-box;
+  color: #444c48;
+  font-size: 30rpx;
+  border: 1rpx solid #ecefed;
+}
+
+.keyboard-panel {
+  position: fixed;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 0;
+  padding: 14rpx 0 calc(env(safe-area-inset-bottom) + 20rpx);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, #ffffff 26%);
+  border-top: 1rpx solid #eef1ef;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+
+.key {
+  height: 92rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42rpx;
+  font-weight: 600;
+  color: #353a38;
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.78);
+}
+
+.confirm {
+  margin-top: 16rpx;
+  height: 94rpx;
+  border-radius: 24rpx;
+  color: #ffffff;
+  font-size: 36rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.confirm.enabled {
+  background: linear-gradient(135deg, #ff9a3a 0%, #ff8a1a 100%);
+  box-shadow: 0 10rpx 18rpx rgba(255, 138, 26, 0.28);
+}
+
+.confirm.disabled {
+  background: #d7ddd9;
+  color: #fdfdfd;
+  box-shadow: none;
+}
+</style>
